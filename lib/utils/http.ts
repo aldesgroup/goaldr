@@ -1,7 +1,7 @@
 import { getGoaldrConfig } from '../settings';
 
 // When Goald respond with 1 business object
-interface singleGoaldResponse<ObjectType> {
+export interface singleGoaldResponse<ObjectType> {
 	object: ObjectType;
 	statusCode: number;
 	status: string;

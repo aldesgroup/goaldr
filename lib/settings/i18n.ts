@@ -46,6 +46,7 @@ export const initI18n = (config: GoaldrConfig) => {
 				caches: ['cookie'], // Cache user language in cookies
 			},
 			fallbackLng: false,
+			supportedLngs: config.Languages, // detected "en-US" resolves to "en" when "en" is listed
 			interpolation: {
 				escapeValue: false,
 			},

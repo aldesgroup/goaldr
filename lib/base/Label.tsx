@@ -4,7 +4,7 @@ import { Label as LabelPrimitive } from '../ui/label';
 
 interface labelProps extends React.ComponentProps<'label'> {
 	/** The text value for the label */
-	value: string;
+	value: string | undefined;
 	/** If true, the text is not translated */
 	raw?: boolean; // if true, then the text is not translated
 	/** Content to display before the text */
@@ -30,9 +30,11 @@ export function Label({
 	...props
 }: labelProps) {
 	const { translate } = useTranslator();
-	const { translation, missing } = raw
-		? { translation: value, missing: false }
-		: translate(value);
+	const { translation, missing } = value
+		? raw
+			? { translation: value, missing: false }
+			: translate(value)
+		: { translation: '', missing: false };
 	const translated = translation === '' ? `(${value})` : translation;
 	const displayedText = capitalizeFirst
 		? translated.charAt(0).toUpperCase() + translated.slice(1)
@@ -43,7 +45,7 @@ export function Label({
 			className={cn(
 				className,
 				uppercase && 'uppercase',
-				missing && 'italic text-red-500',
+				missing && 'text-red-500 italic',
 			)}
 			{...props}
 		>

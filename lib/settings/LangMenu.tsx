@@ -1,6 +1,7 @@
-import { ChevronDown, ChevronUp, Globe } from 'lucide-react';
+import { Globe } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Label } from '../base';
 import { Button } from '../ui/button';
 import {
 	DropdownMenu,
@@ -23,17 +24,14 @@ export function LangMenu() {
 		<DropdownMenu open={languageOpen} onOpenChange={setLanguageOpen}>
 			<DropdownMenuTrigger
 				render={
-					<Button className="bg-devotion-action sm:bg-devotion-white hover:bg-devotion-action-hover m-0 flex h-12 gap-2 text-base font-bold sm:gap-1 sm:px-0">
+					<Button className="bg-devotion-action sm:bg-devotion-white hover:bg-devotion-action-hover m-0 flex h-12 gap-2 p-2 text-base font-bold sm:gap-1 sm:px-0">
 						<Globe className="sm:text-devotion-action size-5" />
-						<span className="sm:text-devotion-action w-3 font-normal">
-							{i18n.language}
-						</span>
+						<Label
+							raw
+							className="sm:text-devotion-action w-3 text-lg"
+							value={i18n.resolvedLanguage ?? i18n.language.split('-')[0]}
+						/>
 						<span className="sr-only">Changle language menu</span>
-						{languageOpen ? (
-							<ChevronUp className="sm:text-devotion-action size-5 sm:hidden" />
-						) : (
-							<ChevronDown className="sm:text-devotion-action size-5 sm:hidden" />
-						)}
 					</Button>
 				}
 			/>

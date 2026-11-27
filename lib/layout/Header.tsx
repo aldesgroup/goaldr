@@ -12,7 +12,7 @@ import {
 	SheetTitle,
 	SheetTrigger,
 } from '../ui/sheet';
-// import { LangMenu } from "../settings/LangMenu";
+import { Avatar } from './Avatar';
 
 export function Header(props: { name: string; menu: MenuProps }) {
 	const [menuOpen, setMenuOpen] = useState(false);
@@ -59,12 +59,12 @@ export function Header(props: { name: string; menu: MenuProps }) {
 						)}
 						entryClass={cn(
 							props.menu.entryClass ||
-								'flex items-center gap-3 py-2 hover:bg-devotion-background hover:rounded',
+								'hover:bg-devotion-background flex items-center gap-3 py-2 hover:rounded',
 						)}
 						labelClass={cn(props.menu.labelClass || 'text-md font-normal')}
 						activeClass={cn(
 							props.menu.activeClass ||
-								'bg-devotion-grey text-devotion-action font-medium rounded',
+								'bg-devotion-grey text-devotion-action rounded font-medium',
 						)}
 						onEntryClick={() => setMenuOpen(false)}
 					/>
@@ -79,7 +79,7 @@ export function Header(props: { name: string; menu: MenuProps }) {
 			{/* Avatar */}
 			<div className="flex sm:gap-1.5">
 				<LangMenu />
-				{/* <Avatar /> */}
+				<Avatar />
 			</div>
 		</header>
 	);
