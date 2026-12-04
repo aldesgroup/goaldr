@@ -1,3 +1,4 @@
+import { getAuthHeaders } from '../auth/useAuth';
 import { getGoaldrConfig } from '../settings';
 
 // When Goald respond with 1 business object
@@ -24,6 +25,7 @@ export const postFormValuesAndSetResult = async <InputType, ResultType>(
 			method: 'POST',
 			headers: {
 				'Content-Type': 'application/json',
+				...(await getAuthHeaders()),
 			},
 			body: JSON.stringify(data),
 		});

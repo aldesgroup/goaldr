@@ -56,6 +56,17 @@ export const loadCurrentUser = async (provider: AuthProvider) => {
 
 const started = new WeakSet<AuthProvider>();
 
+// The provider of the running authentication, so that code living outside of React can get the token
+let activeProvider: AuthProvider | undefined;
+
+// Authorization headers for a call to the backend: empty when nobody is signed in, so that anonymous calls keep working
+export const getAuthHeaders = async (): Promise<Record<string, string>> => {
+	if (!activeProvider || store.get(authAtom).status !== 'authenticated') {
+		return {};
+	}
+	return { Authorization: `Bearer ${await activeProvider.getAccessToken()}` };
+};
+
 // How often the token is renewed while the app is open. Well below the token lifetime (about 1 hour),
 // as the provider only goes to the network when the cached token is close to its expiry.
 const RenewalIntervalMs = 10 * 60 * 1000;
@@ -80,6 +91,7 @@ const startTokenRenewal = (provider: AuthProvider) => {
 export async function startAuth(provider: AuthProvider) {
 	if (started.has(provider)) return;
 	started.add(provider);
+	activeProvider = provider;
 	try {
 		const account = await provider.init();
 		if (!account) {
