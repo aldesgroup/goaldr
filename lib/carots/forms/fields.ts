@@ -1,57 +1,12 @@
-import type { FieldAtom, FormAtom, RESET } from 'form-atoms';
+import type { FieldAtom, RESET } from 'form-atoms';
 import {
 	fieldAtom,
-	formAtom,
 	useFieldValue as getValue,
 	useFieldActions,
-	useForm,
 } from 'form-atoms';
 import type { Atom, WritableAtom } from 'jotai';
-import { atom, useAtom, useSetAtom, useStore } from 'jotai';
+import { atom, useAtom, useSetAtom } from 'jotai';
 import { useCallback, useMemo } from 'react';
-
-// ------------------------------------------------------------------------------------------------
-// Base structure for defining a model
-// ------------------------------------------------------------------------------------------------
-
-/**
- * A Model contains the fields, form atom, and state atoms for a complete form setup.
- * @property {T} fields - The original fields object
- * @property {FormAtom<{[K in keyof T]: FieldAtom<any>}>} form - The form atom built from the fields
- * @property {FieldMetaAtom[]} states - Array of all FieldMetaAtom from the fields
- */
-export type Model<T extends Record<string, Field<any>>> = T & {
-	_URL: string;
-	_fields: T;
-	_form: FormAtom<{ [K in keyof T]: FieldAtom<any> }>;
-	_states: FieldMetaAtom<any>[];
-};
-
-/**
- * Creates a new Model with fields, form atom, and state atoms.
- * @param {T} fields - Object with named Field objects
- * @returns {Model<T>} Complete model with fields, form, and states
- * @category Forms Utils
- */
-export function newModel<T extends Record<string, Field<any>>>(
-	url: string,
-	fields: T,
-): Model<T> {
-	const fieldsMap = Object.entries(fields).reduce<
-		Record<string, FieldAtom<any>>
-	>((acc, [key, field]) => {
-		acc[key] = field.valueAtom;
-		return acc;
-	}, {});
-
-	return {
-		...fields, // this provides a direct access to each field, without writing "._fields" in between
-		_URL: url,
-		_fields: fields,
-		_form: formAtom(fieldsMap) as FormAtom<{ [K in keyof T]: FieldAtom<any> }>,
-		_states: Object.values(fields).map((field) => field.stateAtom),
-	};
-}
 
 /**
  * "State" part of a field: holds the underlying atoms for the field's value and state.
@@ -271,7 +226,7 @@ export type FieldValueError = { msg: string; param?: any };
  * @returns {null | FieldValueError} The validation error, or null if valid.
  * @category Forms Utils
  */
-export function useFieldValidationError<Value>(field: Field<Value>) {
+export function useFieldValidationError<Value>(field: Field<Value>, details?: boolean) {
 	const validError = field.valid?.();
 	const value = getValue(field.valueAtom) as Value;
 	const mandatory =
@@ -296,7 +251,7 @@ export function useFieldValidationError<Value>(field: Field<Value>) {
 					return { msg: 'This value is not allowed', param: field.min || 0 };
 				}
 			} else if (mandatory) {
-				return { msg: 'A value must be provided here' };
+				return { msg: 'A value must be provided here' + (details ? ` for field ${field.name}` : '') };
 			}
 		} else {
 			if (typeof field.min === 'number' && value < field.min) {
@@ -306,7 +261,7 @@ export function useFieldValidationError<Value>(field: Field<Value>) {
 				return { msg: 'Must be less than or equal to', param: field.max };
 			}
 			if (mandatory && !value && value !== 0) {
-				return { msg: 'A value must be provided here' };
+				return { msg: 'A value must be provided here' + (details ? ` for field ${field.name}` : '') };
 			}
 		}
 	} else if (typeof value === 'string') {
@@ -319,31 +274,15 @@ export function useFieldValidationError<Value>(field: Field<Value>) {
 			return { msg: 'Maximum required length exceeded', param: max };
 		}
 		if (mandatory && value.length === 0) {
-			return { msg: 'A value must be provided here' };
+			return { msg: 'A value must be provided here' + (details ? ` for field ${field.name}` : '') };
 		}
 	} else {
 		if (mandatory && !value) {
-			return { msg: 'A value must be provided here' };
+			return { msg: 'A value must be provided here' + (details ? ` for field ${field.name}` : '') };
 		}
 	}
 
 	return null;
-}
-
-/**
- * Hook that returns the first validation error found across the given model's fields.
- * Returns null if no error.
- */
-export function useModelValidationError<T extends Record<string, Field<any>>>(
-	model: Model<T>,
-) {
-	const fieldErrors = Object.values(model._fields).map((field) =>
-		useFieldValidationError(field),
-	);
-
-	return useMemo(() => {
-		return fieldErrors.find((err) => err !== null) || null;
-	}, [fieldErrors]);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -436,39 +375,4 @@ export function useSetAllFormFields<Value>(fields: Field<Value>[]) {
 	);
 
 	return setAllValues;
-}
-
-// ------------------------------------------------------------------------------------------------
-// Hooks / functions to work with models
-// ------------------------------------------------------------------------------------------------
-
-/**
- * An empty form configuration.
- * @category Forms Utils
- */
-export const emptyForm = formAtom({});
-
-/**
- * This hook function should reset a model, i.e. reset the form, and reset all the field states.
- * @param {Model<T extends Record<string, Field<any>>>} model - The model object
- * @returns {void}
- * @category Forms Utils
- */
-export function useResetModel<T extends Record<string, Field<any>>>(
-	model: Model<T> | null,
-) {
-	const form = useForm(model?._form ?? (emptyForm as FormAtom<any>));
-	const store = useStore();
-
-	return useCallback(() => {
-		if (!model) return;
-		form.reset();
-		model._states.forEach((stateAtom) => {
-			store.set(stateAtom, (prev: FieldMeta<any>) => ({
-				...prev,
-				lastModified: null,
-				lastSyncedVal: null,
-			}));
-		});
-	}, [form, store, model]);
 }
