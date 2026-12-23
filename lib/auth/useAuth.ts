@@ -1,24 +1,31 @@
+import { useNavigate } from '@tanstack/react-router';
 import { atom, getDefaultStore, useAtomValue } from 'jotai';
 import {
 	createContext,
 	createElement,
 	type ReactNode,
+	useCallback,
 	useContext,
 	useEffect,
+	useRef,
 } from 'react';
+import type { singleGoaldResponse } from '../carots';
+import type { CurrentUserAsType } from '../models';
 import { getGoaldrConfig } from '../settings';
-import type { singleGoaldResponse } from '../utils/http';
-import type { AuthAccount, AuthProvider } from './provider';
+import { showToast } from '../ui/showToast';
+import {
+	type AuthAccount,
+	type AuthProvider,
+	SessionExpiredError,
+} from './provider';
 
-// The user as returned by the backend; its shape is owned by the backend
-export type CurrentUser = Record<string, unknown>;
-
+// The authentication state of the app, including the current user and any errors encountered while fetching it
 export interface AuthState {
 	// loading: the return from the flow is being handled, anonymous: nobody is signed in, authenticated: somebody is
 	status: 'loading' | 'anonymous' | 'authenticated';
 	account: AuthAccount | null;
 	// the user returned by the backend, available once the call to the current user endpoint succeeded
-	user: CurrentUser | null;
+	user: CurrentUserAsType | null;
 	userError: string | null;
 }
 
@@ -35,9 +42,31 @@ const store = getDefaultStore();
 const setState = (patch: Partial<AuthState>) =>
 	store.set(authAtom, { ...store.get(authAtom), ...patch });
 
-// Gets the current user from the backend, which is expected to create it if it does not exist yet
-export const loadCurrentUser = async (provider: AuthProvider) => {
-	setState({ user: null, userError: null });
+// Signs the user out of this app, without leaving the page, when the session is lost: the token can't be
+// refreshed anymore, or the current user can't be retrieved. The user is told why.
+const endSession = async (reason: string) => {
+	if (store.get(authAtom).status !== 'authenticated') return;
+	setState({ status: 'anonymous', account: null, user: null, userError: null });
+	showToast('warning', reason);
+	try {
+		await activeProvider?.signOut({ local: true });
+	} catch (e) {
+		console.error(e);
+	}
+};
+
+const SessionExpiredMessage = 'Your session has expired, please sign in again';
+
+// Gets the current user from the backend, which is expected to create it if it does not exist yet.
+// With `keepCurrent`, the user we already have stays available meanwhile, e.g. when refreshing it after a save,
+// and failing to refresh it is not a reason to sign out. Otherwise, without a user, the session is ended.
+export const loadCurrentUser = async (
+	provider: AuthProvider,
+	options: { keepCurrent?: boolean } = {},
+) => {
+	setState(
+		options.keepCurrent ? { userError: null } : { user: null, userError: null },
+	);
 	try {
 		const token = await provider.getAccessToken();
 		const response = await fetch(getGoaldrConfig().ApiURL + CurrentUserPath, {
@@ -46,11 +75,20 @@ export const loadCurrentUser = async (provider: AuthProvider) => {
 		if (!response.ok) {
 			throw new Error(`Error ${response.status} (${response.statusText})`);
 		}
-		const result = (await response.json()) as singleGoaldResponse<CurrentUser>;
+		const result =
+			(await response.json()) as singleGoaldResponse<CurrentUserAsType>;
 		setState({ user: result.object });
 	} catch (e) {
 		console.error(e);
-		setState({ userError: e instanceof Error ? e.message : String(e) });
+		if (e instanceof SessionExpiredError) {
+			await endSession(SessionExpiredMessage);
+		} else if (options.keepCurrent) {
+			setState({ userError: e instanceof Error ? e.message : String(e) });
+		} else {
+			await endSession(
+				'Unable to retrieve your user information, you have been signed out',
+			);
+		}
 	}
 };
 
@@ -64,7 +102,13 @@ export const getAuthHeaders = async (): Promise<Record<string, string>> => {
 	if (!activeProvider || store.get(authAtom).status !== 'authenticated') {
 		return {};
 	}
-	return { Authorization: `Bearer ${await activeProvider.getAccessToken()}` };
+	try {
+		return { Authorization: `Bearer ${await activeProvider.getAccessToken()}` };
+	} catch (e) {
+		if (!(e instanceof SessionExpiredError)) throw e;
+		await endSession(SessionExpiredMessage);
+		return {};
+	}
 };
 
 // How often the token is renewed while the app is open. Well below the token lifetime (about 1 hour),
@@ -73,11 +117,20 @@ const RenewalIntervalMs = 10 * 60 * 1000;
 
 // Keeps the token fresh in the background, so that the session never lapses while the app is open or
 // when the user comes back to it (browsers throttle timers in hidden tabs, hence the visibility listener).
-// It never redirects: when the session can no longer be renewed, the next real call goes through the sign-in flow.
+// When the session can no longer be renewed, the user is signed out; other failures (e.g. being offline) are
+// temporary, and the renewal will be attempted again.
 const startTokenRenewal = (provider: AuthProvider) => {
 	const renew = () => {
-		provider.getAccessToken({ interactive: false }).catch((e) => {
-			console.warn('Token renewal failed', e instanceof Error ? e.message : e);
+		if (store.get(authAtom).status !== 'authenticated') return;
+		provider.getAccessToken().catch((e) => {
+			if (e instanceof SessionExpiredError) {
+				void endSession(SessionExpiredMessage);
+			} else {
+				console.warn(
+					'Token renewal failed',
+					e instanceof Error ? e.message : e,
+				);
+			}
 		});
 	};
 	setInterval(renew, RenewalIntervalMs);
@@ -117,9 +170,21 @@ export function AuthContextProvider(props: {
 }) {
 	const { provider } = props;
 
+	const navigate = useNavigate();
+	const { status } = useAuth();
+	const previousStatus = useRef(status);
+
 	useEffect(() => {
 		if (provider) void startAuth(provider);
 	}, [provider]);
+
+	// when the session is lost, the user leaves the page he was on, which may need him to be signed in
+	useEffect(() => {
+		if (previousStatus.current === 'authenticated' && status === 'anonymous') {
+			void navigate({ to: '/' });
+		}
+		previousStatus.current = status;
+	}, [status, navigate]);
 
 	return createElement(
 		AuthProviderContext.Provider,
@@ -132,3 +197,12 @@ export function AuthContextProvider(props: {
 export const useAuthProvider = () => useContext(AuthProviderContext);
 
 export const useAuth = () => useAtomValue(authAtom);
+
+// A function to get the current user again from the backend, e.g. after it was modified; the backend can
+// have changed more than what was sent (e.g. the company found from its number)
+export const useReloadCurrentUser = () => {
+	const provider = useAuthProvider();
+	return useCallback(() => {
+		if (provider) void loadCurrentUser(provider, { keepCurrent: true });
+	}, [provider]);
+};

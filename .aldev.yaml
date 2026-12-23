@@ -9,3 +9,10 @@ vendors:
     version: latest
     from: lib
     to: lib
+
+codeswaps:
+    - from: "lib"
+      for: ["*.ts", "*.tsx"]
+      do:
+          - replace: "'./carots'"
+            with: "'~/../../../../open/carots/lib'"

@@ -1,4 +1,4 @@
-import { newField, newModel } from '../';
+import { type ModelData, newField, newModel } from '../carots';
 import * as _boStatus from './_boStatus';
 import * as _principalKind from './_principalKind';
 
@@ -57,3 +57,5 @@ export const searchParamValues = newModel('/rest/user', {
 	Status,
 	preID,
 });
+
+export type SearchParamValuesAsType = ModelData<typeof searchParamValues>;

@@ -1,7 +1,9 @@
 import { Link } from '@tanstack/react-router';
 import type { LucideIcon } from 'lucide-react';
-import { Visibility } from '../auth';
+import { useAuth, Visibility } from '../auth';
 import { Label } from '../base';
+import * as _principalLevel from '../models/_principalLevel';
+import type { AppRoute } from './router';
 
 interface menuEntry {
 	Break: boolean;
@@ -24,8 +26,8 @@ export function AddBreak(): menuEntry {
 }
 
 export function AddEntry(
-	route: string,
-	icon: LucideIcon,
+	route: AppRoute,
+	icon: LucideIcon | undefined,
 	label: string,
 	prefix?: string,
 	visibility?: Visibility,
@@ -50,10 +52,8 @@ export interface MenuProps {
 }
 
 export function Menu(props: MenuProps) {
-	// const auth = useAuth();
-	const auth = {
-		idToken: null,
-	};
+	const { user } = useAuth();
+
 	const entries = props.entries.filter((entry, index) => {
 		// not allowing starting & trailing breaks, nor successive ones
 		if (entry.Break) {
@@ -66,8 +66,13 @@ export function Menu(props: MenuProps) {
 			// for real menu entries, visibility depends on the chosen mode and the user's auth state
 			return (
 				entry.Visibility === Visibility.Always ||
-				(entry.Visibility === Visibility.OnlyUsers && auth.idToken) ||
-				(entry.Visibility === Visibility.OnlyAdmins && auth.idToken)
+				(entry.Visibility === Visibility.OnlyUsers && user) ||
+				(entry.Visibility === Visibility.OnlySuperUsers &&
+					user?.principalLevel &&
+					user?.principalLevel >= _principalLevel.SUPER) ||
+				(entry.Visibility === Visibility.OnlyAdmins &&
+					user?.principalLevel &&
+					user?.principalLevel === _principalLevel.ADMIN)
 			);
 		}
 	});
@@ -82,7 +87,6 @@ export function Menu(props: MenuProps) {
 						index < entries.length - 1 &&
 						!entries[index - 1]?.Break
 					) {
-						// biome-ignore lint: missing key for <hr>
 						return <hr key={index} />;
 					} else {
 						return null;
@@ -93,7 +97,6 @@ export function Menu(props: MenuProps) {
 							to={entry.Route}
 							className={props.entryClass}
 							activeProps={{ className: props.activeClass }}
-							// biome-ignore lint: missing key for <p>
 							key={index}
 							onClick={() => {
 								props.onEntryClick?.();

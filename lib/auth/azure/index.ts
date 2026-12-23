@@ -3,7 +3,11 @@ import {
 	InteractionRequiredAuthError,
 	PublicClientApplication,
 } from '@azure/msal-browser';
-import type { AuthAccount, AuthProvider } from '../provider';
+import {
+	type AuthAccount,
+	type AuthProvider,
+	SessionExpiredError,
+} from '../provider';
 
 export interface AzureAuthOptions {
 	// the Entra External ID tenant ID
@@ -93,21 +97,25 @@ export function createAzureAuthProvider(
 			});
 		},
 
-		signOut: async () => {
+		signOut: async (signOutOptions) => {
 			await init();
 			const msal = getClient();
 			const account = msal.getActiveAccount();
+			if (signOutOptions?.local) {
+				await msal.clearCache(account ? { account } : undefined);
+				return;
+			}
 			await msal.logoutRedirect({
 				...(account && { account }),
-				postLogoutRedirectUri: window.location.href,
+				postLogoutRedirectUri: window.location.origin,
 			});
 		},
 
-		getAccessToken: async (getOptions) => {
+		getAccessToken: async () => {
 			await init();
 			const msal = getClient();
 			const account = msal.getActiveAccount();
-			if (!account) throw new Error('No signed-in user');
+			if (!account) throw new SessionExpiredError();
 			if (tokenType === 'access' && apiScopes.length === 0) {
 				throw new Error(
 					'apiScopes must be configured when tokenType is "access"',
@@ -119,16 +127,9 @@ export function createAzureAuthProvider(
 				const result = await msal.acquireTokenSilent({ scopes, account });
 				return tokenType === 'access' ? result.accessToken : result.idToken;
 			} catch (e) {
-				if (
-					e instanceof InteractionRequiredAuthError &&
-					getOptions?.interactive !== false
-				) {
-					// the session expired: the user goes through the flow again, and comes back here
-					await msal.acquireTokenRedirect({
-						scopes,
-						account,
-						redirectStartPage: window.location.href,
-					});
+				// the session is lost: only signing in again can fix it
+				if (e instanceof InteractionRequiredAuthError) {
+					throw new SessionExpiredError();
 				}
 				throw e;
 			}

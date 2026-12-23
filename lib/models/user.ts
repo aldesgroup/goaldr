@@ -1,8 +1,18 @@
-import { newField, newModel } from '../';
+import {
+	type ModelData,
+	newField,
+	newModel,
+	newRelationship,
+	type Relationship,
+} from '../carots';
 import * as _boStatus from './_boStatus';
 import * as _principalKind from './_principalKind';
 import * as _principalLevel from './_principalLevel';
 import * as _principalStatus from './_principalStatus';
+import type { PermissionAsType } from './permission';
+import { permission } from './permission';
+import type { PrincipalGroupAsType } from './principalGroup';
+import { principalGroup } from './principalGroup';
 
 const CreatedByID = newField('CreatedByID', {
 	initialValue: 0,
@@ -89,6 +99,18 @@ const preID = newField('preID', {
 	initialValue: 0,
 });
 
+const MemberOf: Relationship<{ data: PrincipalGroupAsType }, true> =
+	newRelationship('MemberOf', {
+		target: () => principalGroup,
+		multiple: true,
+	});
+
+const Permissions: Relationship<{ data: PermissionAsType }, true> =
+	newRelationship('Permissions', {
+		target: () => permission,
+		multiple: true,
+	});
+
 export const user = newModel('/rest/user', {
 	CreatedByID,
 	Creation,
@@ -106,4 +128,8 @@ export const user = newModel('/rest/user', {
 	Status,
 	UniqueAuthID,
 	preID,
+	MemberOf,
+	Permissions,
 });
+
+export type UserAsType = ModelData<typeof user>;

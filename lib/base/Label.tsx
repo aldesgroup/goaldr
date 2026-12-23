@@ -49,7 +49,9 @@ export function Label({
 			)}
 			{...props}
 		>
+			{_prepend && _prepend}
 			{displayedText}
+			{_append && _append}
 		</LabelPrimitive>
 	);
 }

@@ -12,9 +12,13 @@ import {
 	SheetTitle,
 	SheetTrigger,
 } from '../ui/sheet';
-import { Avatar } from './Avatar';
+import { Avatar, type AvatarProps } from './Avatar';
 
-export function Header(props: { name: string; menu: MenuProps }) {
+export function Header(props: {
+	name: string;
+	menu: MenuProps;
+	avatar: AvatarProps;
+}) {
 	const [menuOpen, setMenuOpen] = useState(false);
 
 	return (
@@ -79,7 +83,7 @@ export function Header(props: { name: string; menu: MenuProps }) {
 			{/* Avatar */}
 			<div className="flex sm:gap-1.5">
 				<LangMenu />
-				<Avatar />
+				<Avatar {...props.avatar} />
 			</div>
 		</header>
 	);

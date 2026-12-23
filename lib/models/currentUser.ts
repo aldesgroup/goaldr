@@ -1,20 +1,24 @@
-import { newField, newModel } from '../';
+import {
+	type ModelData,
+	newField,
+	newModel,
+	newRelationship,
+	type Relationship,
+} from '../carots';
 import * as _boStatus from './_boStatus';
 import * as _principalKind from './_principalKind';
 import * as _principalLevel from './_principalLevel';
 import * as _principalStatus from './_principalStatus';
+import type { PermissionAsType } from './permission';
+import { permission } from './permission';
+import type { PrincipalGroupAsType } from './principalGroup';
+import { principalGroup } from './principalGroup';
 
 const Creation = newField<Date | null>('Creation', {
 	initialValue: null,
 });
 
 const Email = newField('Email', {
-	initialValue: '',
-	max: 64,
-	mandatory: true,
-});
-
-const ExternalID = newField('ExternalID', {
 	initialValue: '',
 	max: 64,
 	mandatory: true,
@@ -95,10 +99,21 @@ const UniqueAuthID = newField('UniqueAuthID', {
 	mandatory: true,
 });
 
-export const currentUser = newModel('/rest/currentuser/current/', {
+const MemberOf: Relationship<{ data: PrincipalGroupAsType }, true> =
+	newRelationship('MemberOf', {
+		target: () => principalGroup,
+		multiple: true,
+	});
+
+const Permissions: Relationship<{ data: PermissionAsType }, true> =
+	newRelationship('Permissions', {
+		target: () => permission,
+		multiple: true,
+	});
+
+export const currentUser = newModel('/rest/currentuser', {
 	Creation,
 	Email,
-	ExternalID,
 	FirstName,
 	LastName,
 	Modification,
@@ -113,4 +128,8 @@ export const currentUser = newModel('/rest/currentuser/current/', {
 	PrincipalLevel,
 	PrincipalStatus,
 	UniqueAuthID,
+	MemberOf,
+	Permissions,
 });
+
+export type CurrentUserAsType = ModelData<typeof currentUser>;
